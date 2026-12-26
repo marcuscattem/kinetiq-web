@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="theme-color" content="#10151b" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Kinetiq • Análise de movimento</title>
+    <link rel="icon" href="./logo.svg" />
+    <script type="module" crossorigin src="./assets/index-BMVSlkj0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CRz1TF9E.css">
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="./logo.svg" alt="" />Kinetiq</div>
+        <span class="tagline">Análise biomecânica</span>
+        <span class="privacy"><i data-lucide="shield-check"></i> Processamento local</span>
+        <button id="guide"><i data-lucide="circle-help"></i> Guia rápido</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <div class="catalogHeading">
+          <h1>Análise de movimento</h1>
+          <button id="openAtlas">Catálogo 3D ↗</button>
+        </div>
+        <div class="actions">
+          <button id="reset" class="outline"><i data-lucide="rotate-ccw"></i>Reiniciar</button>
+          <div class="anchor">
+            <button class="accent" id="export" aria-expanded="false" aria-controls="downloads">
+              <i data-lucide="download"></i>Exportar <i data-lucide="chevron-down"></i>
+            </button>
+            <div class="menu panel" id="downloads" hidden>
+              <button data-format="xlsx">Planilha Excel</button>
+              <button data-format="report">Relatório / PDF</button>
+              <button data-format="movie">Vídeo com análise</button>
+              <button data-format="summary">Resumo (.csv)</button
+              ><button data-format="csv">Quadros (.csv)</button
+              ><button data-format="json">Sessão (.json)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dashboard">
+        <section class="panel player" id="player" aria-label="Entrada de vídeo">
+          <div class="tools">
+            <button id="fileMode" aria-pressed="true"><i data-lucide="film"></i>Vídeo</button>
+            <button id="camMode" aria-pressed="false"><i data-lucide="video"></i>Webcam</button>
+            <button id="dimension" title="Alternar cálculo em 2D e 3D">2D</button>
+            <div class="anchor">
+              <button id="view" aria-controls="options" aria-expanded="false" title="Visualização">
+                <i data-lucide="sliders-horizontal"></i><span>Visualização</span
+                ><i data-lucide="chevron-down"></i>
+              </button>
+              <div id="options" class="panel menu" hidden>
+                <label>Esqueleto completo<input type="checkbox" id="skeleton" checked /></label>
+                <label>Espelhar vídeo<input type="checkbox" id="mirror" /></label>
+                <label>Ângulos em 3D<input type="checkbox" id="three" /></label>
+              </div>
+            </div>
+            <button id="expand" title="Tela cheia"><i data-lucide="maximize"></i></button>
+          </div>
+          <div id="viewModes" role="group" aria-label="Exibição do movimento" hidden>
+            <span id="cameraReplay" hidden>Revisão da câmera</span>
+            <button data-mode="original" aria-pressed="true">Original</button>
+            <button data-mode="figure" aria-pressed="false">
+              <i data-lucide="person-standing"></i>Corpo 3D
+            </button>
+            <button data-mode="both" aria-pressed="false">
+              <i data-lucide="columns-2"></i>Comparar
+            </button>
+          </div>
+          <div id="stage" data-view="original">
+            <div id="videoPane">
+              <div id="frame" hidden>
+                <video id="sourceVideo" playsinline muted></video><canvas id="overlay"></canvas
+                ><canvas id="marks"></canvas>
+              </div>
+            </div>
+            <div id="refPane" hidden>
+              <video id="refVideo" playsinline muted></video><span>Referência</span>
+            </div>
+            <div id="stickPane" hidden>
+              <div id="liveMan" class="modelStage" hidden></div>
+              <canvas
+                id="stickCanvas"
+                tabindex="0"
+                aria-label="Corpo 3D. Arraste para girar, use dois dedos para ampliar ou use as setas e os sinais de mais e menos."
+              ></canvas>
+              <span id="stickMessage">Aguardando pontos do corpo</span>
+              <div id="stickLegend"><span>Esq.</span><span>Dir.</span></div>
+              <span id="weakLimbs" hidden>Pose parcial</span>
+            </div>
+            <div id="empty">
+              <div class="hero"><img src="./squat.png" alt="" /></div>
+              <div id="filePrompt">
+                <button id="import" class="accent">
+                  <i data-lucide="upload"></i>Importar vídeo
+                </button>
+                <p>ou arraste e solte aqui</p>
+                <small>MP4 &nbsp;·&nbsp; WEBM &nbsp;·&nbsp; MOV</small>
+              </div>
+              <div id="camPrompt" hidden>
+                <button class="accent" id="start"><i data-lucide="video"></i>Ativar câmera</button>
+                <p>Enquadre o corpo inteiro de perfil</p>
+                <small>Pare a câmera para rever o modelo em 3D</small>
+              </div>
+            </div>
+            <div class="corner top"></div>
+            <div class="corner bottom"></div>
+            <span id="status" hidden></span
+            ><button class="outline" id="retry" hidden>Tentar análise novamente</button>
+            <button id="remove" title="Fechar vídeo" hidden><i data-lucide="x"></i></button>
+            <input type="file" id="picker" accept="video/*,.mov,.mp4,.webm" hidden />
+          </div>
+          <div id="orbitTools" hidden>
+            <div class="orbitRow" role="group" aria-label="Ponto de vista do modelo">
+              <button data-yaw="0" title="Vista da câmera">0°</button>
+              <button data-yaw="90" title="Girar 90 graus">90°</button>
+              <button data-yaw="180" title="Vista oposta">180°</button>
+              <button data-yaw="0" data-pitch="90">Topo</button>
+              <button id="zoomOut" title="Afastar" aria-label="Afastar">
+                <i data-lucide="minus"></i>
+              </button>
+              <button id="zoomIn" title="Aproximar" aria-label="Aproximar">
+                <i data-lucide="plus"></i>
+              </button>
+              <button
+                id="resetOrbit"
+                title="Restaurar vista e zoom"
+                aria-label="Restaurar vista e zoom"
+              >
+                <i data-lucide="rotate-ccw"></i>
+              </button>
+            </div>
+            <div class="poseModes">
+              <button id="anatomy" aria-pressed="true">Anatomia 3D</button
+              ><label><input type="checkbox" id="useMuscles" checked /> Músculos do catálogo</label>
+            </div>
+            <div class="poseControls">
+              <button id="modelKind" aria-pressed="true">Articulado</button>
+              <button id="pinPose" aria-pressed="false">Fixar pose</button>
+              <button id="echoPose" aria-pressed="false">Rastro</button>
+              <button id="showAngles" aria-pressed="false">Ângulos</button>
+            </div>
+            <p id="pinTime" hidden></p>
+            <div class="orbitInfo">
+              <span>Arraste para girar · 3D estimado</span
+              ><output id="viewAngle" aria-label="Giro e inclinação" aria-live="off"></output>
+            </div>
+          </div>
+          <div class="transport" id="playback">
+            <button id="play" title="Reproduzir" disabled><i data-lucide="play"></i></button>
+            <button id="prev" title="Voltar um quadro" disabled>
+              <i data-lucide="step-back"></i>
+            </button>
+            <button id="next" title="Avançar um quadro" disabled>
+              <i data-lucide="step-forward"></i>
+            </button>
+            <time id="elapsed">00:00</time>
+            <input
+              type="range"
+              id="seek"
+              min="0"
+              max="1"
+              value="0"
+              step="any"
+              aria-label="Posição do vídeo"
+              disabled
+            />
+            <time id="duration">00:00</time>
+            <label class="speed"
+              ><select id="speed" aria-label="Velocidade">
+                <option value="1">1.0×</option>
+                <option value=".5">0.5×</option>
+                <option value=".25">0.25×</option></select
+              ><i data-lucide="chevron-down"></i
+            ></label>
+          </div>
+          <div id="scanBar" hidden>
+            <button id="scan" disabled>Analisar todos os quadros</button>
+            <progress id="scanProgress" max="1" value="0" hidden></progress>
+            <small id="scanText">Leitura local</small>
+          </div>
+          <div class="transport" id="camera" hidden>
+            <i data-lucide="switch-camera"></i
+            ><label class="speed"
+              ><select id="facing" aria-label="Câmera">
+                <option value="user">Frontal</option>
+                <option value="environment">Traseira</option></select
+              ><i data-lucide="chevron-down"></i
+            ></label>
+            <button id="record" disabled>Gravar</button
+            ><button id="stop" class="outline" disabled>Parar câmera</button>
+          </div>
+          <button id="refExercise" hidden></button>
+          <div id="studio">
+            <nav id="toolBar" aria-label="Ferramentas da sessão">
+              <button data-tool="draw"><i data-lucide="pencil-ruler"></i>Medir</button>
+              <button data-tool="path"><i data-lucide="route"></i>Trajetória</button>
+              <button data-tool="compare"><i data-lucide="columns-2"></i>Dois vídeos</button>
+              <button data-tool="quality"><i data-lucide="sliders-horizontal"></i>Ajustes</button>
+              <button data-tool="library"><i data-lucide="folder-open"></i>Biblioteca</button>
+              <button data-tool="share"><i data-lucide="download"></i>Relatório</button>
+            </nav>
+            <div id="toolContent" hidden>
+              <section id="draw" hidden>
+                <div class="line">
+                  <label
+                    >Ferramenta<select id="pen">
+                      <option value="">Navegar</option>
+                      <option value="angle">Ângulo · 3 pontos</option>
+                      <option value="line">Linha</option>
+                      <option value="vertical">Vertical</option>
+                      <option value="horizontal">Horizontal</option>
+                      <option value="circle">Círculo</option>
+                      <option value="free">Desenho livre</option>
+                      <option value="scale">Calibrar escala</option>
+                      <option value="ruler">Régua</option>
+                      <option value="edit">Mover pontos</option>
+                    </select></label
+                  >
+                  <label>Cor<input id="ink" type="color" value="#ffcf56" /></label>
+                  <label
+                    >Exibir<select id="period">
+                      <option value="0">Todo o vídeo</option>
+                      <option value="1">Por 1 s</option>
+                      <option value="3">Por 3 s</option>
+                      <option value="-1">Intervalo</option>
+                    </select></label
+                  >
+                </div>
+                <div class="line" id="periodFields" hidden>
+                  <label
+                    >Início (s)<input
+                      id="fromMark"
+                      type="number"
+                      min="0"
+                      value="0"
+                      step=".01" /></label
+                  ><label
+                    >Fim (s)<input id="toMark" type="number" min="0" step=".01" value="2"
+                  /></label>
+                </div>
+                <div class="line">
+                  <label
+                    >Referência (cm)<input type="number" value="45" min=".01" step=".01" id="cm"
+                  /></label>
+                  <button id="undo">Desfazer</button><button id="clearMarks">Limpar</button>
+                </div>
+                <p id="drawHint">Escolha uma ferramenta e marque os pontos na imagem.</p>
+                <p id="scaleInfo"></p>
+              </section>
+              <section id="path" hidden>
+                <div class="line">
+                  <label
+                    >Trajetória do corpo<select id="bodyTrail">
+                      <option value="">Desligada</option>
+                    </select></label
+                  ><label
+                    >Rastro<select id="tail">
+                      <option value="0">Completo</option>
+                      <option value="1000">1 segundo</option>
+                      <option value="3000">3 segundos</option>
+                    </select></label
+                  >
+                </div>
+                <div class="line">
+                  <button id="track" class="hi">Rastrear objeto</button
+                  ><button id="clearPath">Apagar rastro</button>
+                </div>
+                <p id="trackerInfo">
+                  Pause no início do movimento e marque uma região de alto contraste da barra ou do
+                  objeto.
+                </p>
+                <div class="line">
+                  <label
+                    >Início (s)<input
+                      id="speedStart"
+                      type="number"
+                      min="0"
+                      step=".01"
+                      value="0" /></label
+                  ><label
+                    >Fim (s)<input
+                      id="speedEnd"
+                      type="number"
+                      min="0"
+                      step=".01"
+                      value="1" /></label
+                  ><button id="calcSpeed">Velocidade</button>
+                </div>
+                <p id="speedInfo">
+                  Calibre a escala em Medir. Use uma câmera fixa e a mesma distância da referência.
+                </p>
+              </section>
+              <section id="compare" hidden>
+                <div class="line">
+                  <button id="refPick" class="hi">Abrir 2º vídeo</button
+                  ><input id="refFile" type="file" accept="video/*,.mov,.mp4,.webm" hidden /><button
+                    id="refClose"
+                  >
+                    Remover
+                  </button>
+                </div>
+                <div class="line">
+                  <label
+                    >Sincronizar<select id="syncMode">
+                      <option value="time">Por tempo</option>
+                      <option value="rep">Por repetição</option>
+                    </select></label
+                  ><label
+                    >Ajuste do 2º (s)<input id="offset" type="number" step=".05" value="0"
+                  /></label>
+                </div>
+                <div class="line" id="repSync" hidden>
+                  <label>Rep. original<select id="repA"></select></label
+                  ><label>Rep. referência<select id="repB"></select></label
+                  ><button id="compareRun">Analisar referência</button>
+                </div>
+                <p id="diff">
+                  Use vídeos do mesmo ângulo de câmera. O primeiro vídeo controla os dois.
+                </p>
+              </section>
+              <section id="quality" hidden>
+                <p id="coach">
+                  Mostre o corpo inteiro com luz uniforme. Para medir de perfil, alinhe a câmera de
+                  lado.
+                </p>
+                <div class="line">
+                  <label><input type="checkbox" id="plain" />Fundo liso</label
+                  ><label><input type="checkbox" id="voice" />Contagem por voz</label
+                  ><button id="diagnose">Copiar diagnóstico</button>
+                </div>
+                <div class="line">
+                  <label
+                    >Esforço<select id="effort">
+                      <option value="auto">Padrão</option>
+                      <option value="first">Na ida</option>
+                      <option value="last">Na volta</option>
+                    </select></label
+                  ><label
+                    >Suavização<select id="filter">
+                      <option value="base">Padrão</option>
+                      <option value="smooth">Reduzir tremor</option>
+                    </select></label
+                  >
+                </div>
+                <details>
+                  <summary>Criar exercício</summary>
+                  <div class="line">
+                    <label
+                      >Nome<input id="newName" maxlength="45" placeholder="Meu exercício" /></label
+                    ><label>Articulação<select id="newJoint"></select></label>
+                  </div>
+                  <div class="line">
+                    <label
+                      >Início (°)<input
+                        id="newStart"
+                        type="number"
+                        value="155"
+                        min="0"
+                        max="180" /></label
+                    ><label
+                      >Alvo (°)<input
+                        id="newTarget"
+                        type="number"
+                        value="90"
+                        min="0"
+                        max="180" /></label
+                    ><button id="addExercise">Salvar</button>
+                  </div>
+                  <p>Escolha o sentido do esforço acima. Use pelo menos 15° entre início e alvo.</p>
+                  <button id="deleteExercise">Excluir exercício próprio selecionado</button>
+                </details>
+                <details>
+                  <summary>Sobre · Créditos de anatomia</summary><p>human-muscle-rig © 2026 Robin Neubauer, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Adapted from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (https://dbarchive.biosciencedbc.jp/en/bodyparts3d/).</p><p>Adaptação de cores e movimento pelo Kinetiq. <a href="./rig/human-muscle-rig.NOTICE.md">Licenças</a></p></details>
+                <details><summary>Diagnóstico e acesso offline</summary>
+                  <p id="offline">Preparando arquivos locais…</p>
+                  <p>
+                    Para instalar no iPhone, use Compartilhar e Adicionar à Tela de Início no
+                    Safari. Confira a confirmação offline antes de desconectar.
+                  </p>
+                  <textarea id="diagnostic" readonly></textarea>
+                </details>
+              </section>
+              <section id="library" hidden>
+                <div class="line">
+                  <label
+                    >Código ou iniciais<input
+                      id="person"
+                      maxlength="32"
+                      placeholder="Ex. AB" /></label
+                  ><label
+                    >Coleção<input id="group" maxlength="48" placeholder="Ex. Ginástica"
+                  /></label>
+                </div>
+                <div class="line">
+                  <label><input type="checkbox" id="keepFile" />Incluir vídeo original</label
+                  ><button id="saveLocal" class="hi">Salvar sessão</button
+                  ><button id="backup">Backup ZIP</button>
+                </div>
+                <p>
+                  Dados guardados só neste navegador. O navegador pode apagá-los. Guarde o backup em
+                  local seguro.
+                </p>
+                <div class="line">
+                  <label
+                    >Filtrar sessões<input
+                      id="query"
+                      type="search"
+                      placeholder="Código, coleção ou exercício"
+                  /></label>
+                </div>
+                <div id="sessions"></div>
+                <div id="evolution"></div>
+              </section>
+              <section id="share" hidden>
+                <label
+                  ><input type="checkbox" id="portraitExport" />Vídeo vertical 1080 × 1350 com
+                  painel</label
+                >
+                <label
+                  >Orientações<textarea
+                    id="notes"
+                    placeholder="Observações para o aluno"
+                    maxlength="500"
+                  ></textarea>
+                </label>
+                <div class="line">
+                  <label
+                    ><input type="checkbox" id="consent" />Tenho autorização para usar a
+                    imagem</label
+                  ><label><input type="checkbox" id="mask" checked />Proteger rosto</label>
+                </div>
+                <p>
+                  Sem autorização, o relatório e o vídeo usam fundo liso. A proteção automática pode
+                  falhar. Revise antes de compartilhar.
+                </p>
+                <div class="line">
+                  <button id="printReport">Relatório / PDF</button><button id="sheet">Excel</button
+                  ><button id="movie" class="hi">Gerar vídeo</button>
+                </div>
+                <p id="movieInfo">
+                  Use Analisar todos os quadros para exportar o vídeo com medições e desenhos.
+                </p>
+                <div class="line">
+                  <button id="narrate">Gravar narração</button
+                  ><button id="clearVoice" hidden>Excluir narração</button>
+                </div>
+                <p id="narration">
+                  A gravação opcional começa no início do vídeo e usa o microfone.
+                </p>
+              </section>
+            </div>
+            <div id="studioStatus" role="status" hidden></div>
+          </div>
+        </section>
+        <aside>
+          <section class="panel athlete">
+            <h2><i data-lucide="person-standing"></i>Perfil e carga <small>Opcional</small></h2>
+            <div class="bodyFields">
+              <label
+                >Estatura · cm<input
+                  type="number"
+                  id="stature"
+                  min="30"
+                  max="280"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="Ex. 175"
+              /></label>
+              <label
+                >Massa · kg<input
+                  type="number"
+                  id="bodyKg"
+                  min="1"
+                  max="700"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="Ex. 70"
+              /></label>
+              <label
+                >Carga total · kg<input
+                  type="number"
+                  id="kg"
+                  min="0"
+                  max="5000"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="Ex. 20"
+              /></label>
+            </div>
+            <div class="athleteActions">
+              <select id="splitLoad" aria-label="Distribuição da carga externa">
+                <option value="1">Carga em um lado</option>
+                <option value="2">Dividida por igual</option></select
+              ><button id="calibrateBody">Calibrar estatura</button>
+            </div>
+            <p id="bodyInfo"></p>
+            <details>
+              <summary>Como usar os dados</summary>
+              <p>
+                Use a carga externa total, incluindo barra e anilhas. Para dois halteres de 10 kg,
+                informe 20 kg e escolha Dividida por igual. O Modo livre calcula o torque com a
+                parcela de um lado. A massa corporal serve para calcular o peso e a carga relativa,
+                sem somá-la à carga externa.
+              </p>
+              <p>
+                Pause em pé, de corpo inteiro e com a câmera nivelada. Calibre pela estatura ou use
+                um objeto de tamanho conhecido em Medir. A escala só vale no mesmo plano e com a
+                câmera fixa. O perfil vale para a sessão inteira.
+              </p>
+            </details>
+          </section>
+          <div class="settings panel">
+            <label
+              >Movimento
+              <div>
+                <i data-lucide="dumbbell"></i
+                ><select id="exercise"></select
+                ><i data-lucide="chevron-down"></i></div
+            ></label>
+            <label id="routineBox"
+              >Seleção rápida
+              <div>
+                <select id="routine">
+                  <option value="flip">Mortal</option>
+                  <option value="handstand">Parada de mãos</option>
+                  <option value="split">Espacate</option>
+                  <option value="custom" disabled>Personalizada</option></select
+                ><i data-lucide="chevron-down"></i></div
+            ></label>
+            <label id="sideBox" hidden
+              >Lado analisado
+              <div>
+                <i data-lucide="scan-line"></i
+                ><select id="side">
+                  <option value="auto">Automático</option>
+                  <option value="0">Esquerdo</option>
+                  <option value="1">Direito</option></select
+                ><i data-lucide="chevron-down"></i></div
+            ></label>
+
+            <label id="targetBox" hidden
+              >Ângulo alvo
+              <div>
+                <input type="range" id="target" step="1" /><output id="targetValue"></output>
+              </div>
+            </label>
+            <div id="freeSettings">
+              <label
+                >Ângulo principal
+                <div>
+                  <select id="primary"></select
+                  ><i data-lucide="chevron-down"></i></div
+              ></label>
+              <label
+                >Segundo ângulo
+                <div>
+                  <select id="secondary">
+                    <option value="">Nenhum</option></select
+                  ><i data-lucide="chevron-down"></i></div
+              ></label>
+              <div id="custom" hidden>
+                <label
+                  >Ponto A
+                  <div>
+                    <select id="a"></select
+                    ><i data-lucide="chevron-down"></i></div
+                ></label>
+                <label
+                  >Vértice
+                  <div>
+                    <select id="pivot"></select
+                    ><i data-lucide="chevron-down"></i></div
+                ></label>
+                <label
+                  >Ponto C
+                  <div>
+                    <select id="c"></select
+                    ><i data-lucide="chevron-down"></i></div
+                ></label>
+              </div>
+              <p id="angleWarning" hidden>Selecione três pontos diferentes.</p>
+              <label
+                >Ponto da carga
+                <div>
+                  <select id="loadPoint"></select
+                  ><i data-lucide="chevron-down"></i></div
+              ></label>
+              <p id="loadPointWarning" hidden>
+                Para estimar o torque, use um ponto diferente do vértice.
+              </p>
+            </div>
+          </div>
+          <section id="gym" class="panel">
+            <h2>
+              <i data-lucide="scan-line"></i>Ângulos<span id="nAngles"></span>
+              <button id="all">Todos</button><button id="none">Limpar</button>
+            </h2>
+            <div id="holdPanel" hidden>
+              <div><span>Tempo estável</span><strong id="currentHold">0,0 s</strong></div>
+              <div><span>Melhor posição</span><strong id="bestHold">0,0 s</strong></div>
+              <small id="holdHint"></small>
+            </div>
+            <div id="pairs">
+              <small>Articulação</small><small>Esquerdo</small><small>Direito</small>
+            </div>
+            <div id="globalAngles"></div>
+            <details id="mag">
+              <summary>Revisar deduções · Artística masculina</summary>
+              <select id="elementMAG" aria-label="Elemento de ginástica"></select>
+              <p id="ruleHint"></p>
+              <a id="rulePage" target="_blank" rel="noopener"></a>
+              <p id="thresholds"></p>
+              <label id="turnEntry" hidden>Graus faltantes <input id="missingTurn" type="number" min="0" max="360" step="any"></label>
+              <select id="severity" aria-label="Gravidade da falha"></select>
+              <label>Margem estimada (±°) <input type="number" id="marginMAG" min="0" step="any" placeholder="Sem dado"></label>
+              <p id="magResult" aria-live="polite"></p>
+              <button id="acceptMAG">Aceitar</button><button id="rejectMAG">Recusar</button>
+              <div id="decisions"></div><strong id="deductions"></strong>
+              <p>Erro da câmera sem calibração. Revise um quadro por ocorrência. As decisões entram no relatório e são apagadas ao reiniciar a análise. Uso em treino, sem nota oficial.</p>
+            </details>
+            <details>
+              <summary>Como interpretar o giro</summary>
+              <p>
+                Filme de perfil, com a câmera fixa e nivelada. Para um mortal, use 0,25× e comece
+                antes da saída do chão.
+              </p>
+              <p>
+                A inclinação vai de 0° em pé a 180° de cabeça para baixo. O giro soma as mudanças da
+                direção do tronco no plano do vídeo original. O sentido horário é positivo. A
+                contagem recomeça se o rastreamento se perder ou houver um salto de tempo.
+              </p>
+              <p>
+                O giro não mede piruetas no eixo longitudinal. A abertura é o ângulo entre as coxas.
+                Alinhamento usa ombro, quadril e tornozelo. Um traço indica medida indisponível.
+              </p>
+            </details>
+          </section>
+          <div id="live" class="metrics">
+            <div class="panel">
+              <span><i data-lucide="drafting-compass"></i><b id="primaryLabel"></b></span
+              ><strong id="liveAngle">—°</strong>
+            </div>
+            <div class="panel" id="secondaryMetric">
+              <span><i data-lucide="activity"></i><b id="secondaryLabel"></b></span
+              ><strong id="secondaryValue">—°</strong>
+            </div>
+            <div class="panel">
+              <span><i data-lucide="move-down"></i>Peso por lado</span
+              ><strong id="weight">— N</strong>
+            </div>
+            <div class="panel">
+              <label class="forceChoice"
+                ><select id="metric" aria-label="Grandeza calculada">
+                  <option value="torque">Torque externo</option>
+                  <option value="perpendicular">Força perpendicular</option>
+                  <option value="parallel">Força paralela</option></select
+                ><i data-lucide="chevron-down"></i></label
+              ><strong id="result">— N·m</strong>
+            </div>
+            <details class="panel">
+              <summary>Estimativas · Braço de momento <b id="lever">—</b></summary>
+              <p>A carga efetiva por lado é definida em Perfil e carga.</p>
+              <p>
+                O peso é a massa × 9,81 m/s². O torque externo é o peso × distância horizontal entre
+                o ponto da carga e o vértice do ângulo principal. As componentes do peso são
+                relativas à linha entre esses dois pontos.
+              </p>
+              <p>
+                Mantenha a câmera nivelada. O cálculo usa a pose 3D estimada, mesmo com ângulos em
+                2D. Considera apenas a gravidade sobre a carga externa, sem aceleração, peso dos
+                membros, polias ou apoios. Não mede força muscular nem reação articular.
+              </p>
+            </details>
+          </div>
+          <div class="metrics" id="presetMetrics">
+            <div class="panel">
+              <span><i data-lucide="repeat-2"></i>Repetições</span><strong id="count">0</strong>
+            </div>
+            <div class="panel">
+              <span><i data-lucide="activity"></i>Fase atual</span
+              ><strong id="phase">Aguardando</strong>
+            </div>
+            <div class="panel">
+              <span><i data-lucide="drafting-compass"></i>Ângulo atual</span
+              ><strong id="angle">—°</strong>
+            </div>
+            <div class="panel">
+              <span><i data-lucide="move-horizontal"></i>Última ROM</span
+              ><strong id="rom">—°</strong>
+            </div>
+          </div>
+          <section class="panel graph">
+            <h2>
+              <i data-lucide="chart-no-axes-combined"></i
+              ><span id="chartTitle">Ângulo articular</span><span id="joint"></span>
+            </h2>
+            <div class="plot">
+              <canvas id="chart" aria-label="Ângulos ao longo do tempo"></canvas>
+            </div>
+            <p id="chartHint" hidden>Toque no gráfico para ir ao quadro correspondente.</p>
+          </section>
+        </aside>
+      </div>
+      <section class="panel results" id="reviewSet" hidden>
+        <h2>Conferência do movimento <span id="coverage"></span></h2>
+        <div id="checks"></div>
+        <p>
+          Toque em um quadro para revisar. A contagem indica presença de pose, sem garantir
+          visibilidade de todas as articulações.
+        </p>
+      </section>
+      <section class="panel results" id="repDetails" hidden>
+        <h2>Medidas por repetição <button id="repCsv">Baixar CSV</button></h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Rep.</th>
+                <th>Lado</th>
+                <th>Tempo</th>
+                <th>Joelho ↔ fim</th>
+                <th>Cotovelo ↔ fim</th>
+                <th>Tronco</th>
+                <th>Percurso</th>
+                <th>Média</th>
+                <th>Pico</th>
+              </tr>
+            </thead>
+            <tbody id="repRows"></tbody>
+          </table>
+        </div>
+        <p id="speedLoss"></p>
+        <p>
+          Ângulos na virada e no fim. Tronco em relação à vertical na virada. Percurso e velocidades
+          do objeto na fase concêntrica. Use Calibrar estatura e depois Trajetória → Rastrear
+          objeto.
+        </p>
+        <p>
+          <label
+            ><input id="ghostRep" type="checkbox" /> Sobrepor a primeira repetição em branco</label
+          >
+          · Referência pessoal sincronizada pela virada, sem avaliação de técnica.
+        </p>
+      </section>
+      <section class="panel results" id="holdHistory" hidden>
+        <h2><i data-lucide="history"></i>Posições sustentadas</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Posição</th>
+                <th>Início</th>
+                <th>Fim</th>
+                <th>Duração</th>
+                <th>Maior variação</th>
+              </tr>
+            </thead>
+            <tbody id="holds"></tbody>
+          </table>
+        </div>
+        <p id="noHolds">Sem posições estáveis de pelo menos 3 segundos.</p>
+      </section>
+      <section class="panel results" id="rangePanel" hidden>
+        <h2>
+          <i data-lucide="move-horizontal"></i>Amplitude por ângulo
+          <button id="exportRanges">Baixar CSV</button>
+        </h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Medida</th>
+                <th>Mín.</th>
+                <th>Máx.</th>
+                <th>ROM</th>
+                <th>Leituras válidas</th>
+                <th>Sem leitura*</th>
+              </tr>
+            </thead>
+            <tbody id="ranges"></tbody>
+          </table>
+        </div>
+        <p>
+          * Tempo estimado nas amostras analisadas. Trechos pulados acima de 0,5 s ficam de fora.
+        </p>
+      </section>
+      <section class="panel results" id="cyclePanel" hidden>
+        <h2>
+          <i data-lucide="history"></i>Contagem livre <button id="exportCycles">Ciclos CSV</button>
+        </h2>
+        <div class="cycleControls">
+          <label
+            >Articulação
+            <select id="cycleJoint"></select></label
+          ><strong id="cycleCount"></strong>
+        </div>
+        <p>
+          Experimental · Comece em repouso. Cada ciclo exige pelo menos 25° de movimento e retorno
+          em 0,4 s ou mais. A seleção automática compara os ângulos articulares marcados.
+        </p>
+      </section>
+      <section class="panel results" id="insights" hidden>
+        <h2><i data-lucide="activity"></i>Análise da série</h2>
+        <div id="seriesData"></div>
+      </section>
+      <section class="panel history">
+        <h2><i data-lucide="history"></i>Histórico de repetições <span id="total">0</span></h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Rep.</th>
+                <th>Ângulo mín.</th>
+                <th>Ângulo máx.</th>
+                <th>ROM</th>
+                <th>Excêntrica</th>
+                <th>Pausa</th>
+                <th>Concêntrica</th>
+                <th>Duração</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="noReps">Nenhuma repetição registrada</p>
+      </section>
+    </main>
+    <section id="paper" hidden></section>
+    <dialog>
+      <div>
+        <h2>Guia rápido</h2>
+        <button id="close" title="Fechar"><i data-lucide="x"></i></button>
+      </div>
+      <h3>1. Prepare a captura</h3>
+      <p>
+        Comece em 2D com a câmera perpendicular ao plano do movimento. Toque em 2D para alternar
+        para 3D estimado. Escolha o exercício e o lado anatômico. Use um vídeo ou ative a webcam.
+        Enquadre o corpo inteiro de perfil, com boa iluminação. O vídeo fica neste dispositivo. O
+        navegador baixa o modelo e o mecanismo de análise pela internet.
+      </p>
+      <h3>2. Escolha as medidas</h3>
+      <p id="tip"></p>
+      <p>
+        Nos exercícios com contagem, verde indica o alvo, amarelo indica transição e vermelho indica
+        baixa visibilidade ou desalinhamento. ROM é a diferença entre o maior e o menor ângulo da
+        repetição. A pausa estima quanto tempo o ângulo ficou a até 3° do extremo após atingi-lo,
+        por pelo menos 0,2 s. As medidas são estimativas e não substituem avaliação profissional.
+      </p>
+      <h3>3. Gire o modelo</h3>
+      <p>
+        Toque em Articulado para alternar com Palitos. Fixar pose mantém uma referência dourada
+        enquanto você avança. Rastro mostra até quatro posições anteriores. Ângulos exibe as medidas
+        da análise ao lado das articulações, sem recalculá-las pela perspectiva da vista. E e D
+        indicam os lados da pessoa.
+      </p>
+      <p>
+        Depois de abrir um vídeo ou a câmera, toque em <b>Corpo 3D</b> ou <b>Comparar</b>. Arraste
+        sobre o modelo para girar e inclinar. Use dois dedos para ajustar o zoom. O botão de seta
+        circular restaura a vista. A posição 0° segue a orientação da câmera.
+      </p>
+      <p>
+        O quadril fica no centro. Verde indica o lado esquerdo e azul, o direito. Trechos apagados
+        indicam menor confiança. O modelo estima a profundidade com uma câmera. Girar o modelo
+        mantém os ângulos, as forças e a opção de cálculo 2D ou 3D.
+      </p>
+      <p>
+        Na webcam, toque em Parar câmera e depois em Reproduzir para rever a sequência no modelo.
+        São mantidos na memória os pontos capturados e os tempos das leituras. O botão Gravar
+        permite salvar um vídeo local separado, sem áudio. Toque em × para fechar a revisão.
+      </p>
+      <h3>4. Ferramentas</h3>
+      <p>
+        Use Medir para desenhar ou marcar um ângulo com três toques, com o vértice no segundo. Para
+        distâncias e velocidades, informe os centímetros e marque as pontas de um objeto conhecido
+        em Calibrar escala. A escala só vale no mesmo plano.
+      </p>
+      <p>
+        Trajetória segue articulações ou um objeto. Dois vídeos alinha uma referência. Ajustes
+        permite criar exercícios. Em Biblioteca, salve sessões no aparelho e acompanhe a evolução.
+        Relatório prepara arquivos para compartilhar.
+      </p>
+      <h3>5. Revise e exporte</h3>
+      <p>
+        Em vídeos compatíveis, use <b>Analisar todos os quadros</b> para processar a gravação
+        inteira no aparelho. A análise substitui a sessão quando termina. Depois disso, você pode
+        voltar sem perder os resultados e avançar pelos quadros decodificados. A opção Reiniciar sai
+        dessa revisão.
+      </p>
+      <p>
+        Na reprodução normal, os botões de quadro deslocam o vídeo em 1/30 s. Voltar no vídeo
+        descarta as medições posteriores. Ao avançar, os trechos pulados não são medidos. Exporte
+        antes de mudar a fonte, o exercício, os pontos personalizados, o lado ou a dimensão do
+        cálculo. Em Ginástica, marcar e desmarcar as caixas preserva a análise.
+      </p>
+    </dialog>
+    <dialog id="atlas">
+      <header>
+        <b>Catálogo de exercícios</b
+        ><button id="atlasClose" aria-label="Fechar catálogo">Fechar ×</button>
+      </header>
+      <section class="catalogGrid">
+        <section id="atlasFilters">
+          <input
+            type="search"
+            id="exerciseSearch"
+            placeholder="Buscar exercício ou músculo"
+            aria-label="Buscar exercício"
+          />
+          <section class="filterRow">
+            <select id="muscle" aria-label="Músculo">
+              <option value="">Músculos</option></select
+            ><select id="equipment" aria-label="Equipamento">
+              <option value="">Equipamento</option></select
+            ><select id="category" aria-label="Categoria">
+              <option value="">Categoria</option>
+            </select>
+          </section>
+          <section class="filterRow">
+            <label><input type="checkbox" id="animated" /> Animados</label
+            ><small id="found"></small>
+          </section>
+          <section id="matches"></section>
+          <button id="moreExercises">Mostrar mais</button>
+        </section>
+        <section id="demoDetail">
+          <h2 id="demoName"></h2>
+          <small id="tags"></small>
+          <div class="modelStage" id="demoStage"></div>
+          <section class="demoControls" id="demoViews">
+            <button data-view="front">Frente</button><button data-view="side">Perfil</button>
+            <button data-view="back">Costas</button><button data-view="top">Topo</button>
+          </section>
+          <div class="jointLine"><select id="demoJoint" aria-label="Articulação">
+            <option value="">Automática</option><option value="knee">Joelho</option><option value="hip">Quadril</option><option value="ankle">Tornozelo</option><option value="elbow">Cotovelo</option><option value="shoulder">Ombro</option>
+          </select><output id="demoAngles"></output></div>
+          <section class="demoControls">
+            <button id="demoBegin">Início</button><button id="demoPlay">Pausar</button
+            ><button id="demoEnd">Fim</button><button id="demoLook">Recentrar</button>
+          </section>
+          <input
+            type="range"
+            id="phaseSlide"
+            aria-label="Posição do exercício"
+            min="0"
+            max="100"
+            step="0.1"
+          />
+          <p id="targets"></p>
+          <p id="assist"></p>
+          <button id="useDemo">Destacar músculos no meu modelo</button>
+          <small>As cores indicam os grupos do catálogo. Não medem ativação muscular.</small><p id="demoNote"></p>
+          <ol id="steps"></ol>
+        </section>
+      </section>
+    </dialog>
+    <div role="alert" id="toast" hidden></div>
+  </body>
+</html>
