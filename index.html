@@ -9,8 +9,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Kinetiq • Análise de movimento</title>
     <link rel="icon" href="./logo.svg" />
-    <script type="module" crossorigin src="./assets/index-sdMGYqlm.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-RyN6980y.css">
+    <script type="module" crossorigin src="./assets/index-CcuYf3Ks.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CbFpkqzf.css">
   </head>
   <body>
     <header>
@@ -207,6 +207,7 @@
               <button data-tool="share"><i data-lucide="download"></i>Relatório</button>
             </nav>
             <div id="toolContent" hidden>
+              <header class="toolHeading"><div><b id="toolName"></b><p id="toolHint"></p></div><button id="closeTool" aria-label="Fechar ferramenta">×</button></header>
               <section id="draw" hidden>
                 <div class="line">
                   <label
@@ -218,7 +219,7 @@
                       <option value="horizontal">Horizontal</option>
                       <option value="circle">Círculo</option>
                       <option value="free">Desenho livre</option>
-                      <option value="scale">Calibrar escala</option>
+                      <option value="scale">Calibrar escala</option><option value="pulley">Saída do cabo</option>
                       <option value="ruler">Régua</option>
                       <option value="edit">Mover pontos</option>
                     </select></label
@@ -506,8 +507,7 @@
               <p>
                 Use a carga externa total, incluindo barra e anilhas. Para dois halteres de 10 kg,
                 informe 20 kg e escolha Dividida por igual. O painel de torque calcula o momento externo com a
-                parcela de um lado. A massa corporal serve para calcular o peso e a carga relativa,
-                sem somá-la à carga externa.
+                parcela de um lado. A massa corporal também permite estimar a contribuição de segmentos. No cabo, use a massa real da pilha. Se uma pegada é compartilhada pelas mãos, divida por igual.
               </p>
               <p>
                 Pause em pé, de corpo inteiro e com a câmera nivelada. Calibre pela estatura ou use
@@ -517,6 +517,7 @@
             </details>
           </section>
           <div class="settings panel">
+            <button id="browseMovement"><span>Escolher exercício</span><small id="presetCount"></small></button>
             <label
               >Movimento
               <div>
@@ -588,15 +589,24 @@
               <p id="angleWarning" hidden>Selecione três pontos diferentes.</p>
             </div>
             <div id="loadSettings">
-              <h3>Torque da carga externa</h3>
-              <label>Método
+              <h3>Torque estimado</h3>
+              <label id="resistanceField">Resistência
+                <select id="resistance"><option value="free">Peso livre</option><option value="cable">Polia com cabo</option><option value="body">Só segmentos corporais</option><option value="angles">Somente ângulos</option></select>
+              </label>
+              <section id="cableFields" class="forceFields" hidden>
+                <label>Relação do cabo<input id="cableRatio" type="number" min=".1" max="100" step="any" value="2" inputmode="decimal"></label>
+                <label>Força estática · N<input id="handleN" type="number" min="0" step="any" placeholder="Opcional" inputmode="decimal"></label>
+                <p>Informe a massa da pilha em Perfil e carga. Use 2 para 2:1 ou 1 para 1:1. Confira a etiqueta. Se tiver medido a força total na pegada em repouso, informe-a em N para substituir a estimativa estática.</p>
+                <button id="markPulley">Marcar saída do cabo</button>
+              </section>
+              <label id="methodField">Método
                 <select id="loadMethod">
                   <option value="world">Pose 3D · estimativa</option>
                   <option value="plane">Pose 2D · escala calibrada</option>
                   <option value="track">Barra rastreada · escala 2D</option>
                 </select>
               </label>
-              <label>Articulação de referência
+              <label id="pivotField">Articulação de referência
                 <select id="loadPivot"><option value="">Principal</option></select>
               </label>
               <label id="pointLabel"
@@ -605,10 +615,21 @@
                   <select id="loadPoint"></select
                   ><i data-lucide="chevron-down"></i></div
               ></label>
+              <section class="forceFields" id="mechanicsFields">
+                <label>Segmentos
+                  <select id="segmentChain"><option value="off">Sem segmentos</option><option value="distal">Membro distal</option><option value="upper">Acima do apoio</option></select>
+                </label>
+                <label id="anthroField">Tabela de Leva
+                  <select id="anthro"><option value="mean">Média</option><option value="female">Feminina</option><option value="male">Masculina</option></select>
+                </label>
+                <label class="loadSwitch"><input id="inertial" type="checkbox"> Incluir aceleração</label>
+                <p id="chainHint"></p>
+                <button id="markScale">Calibrar escala no vídeo</button>
+              </section>
               <p id="loadPointWarning" hidden>
                 Escolha um ponto de carga diferente da articulação.
               </p>
-              <p id="loadHelp"></p>
+              <p id="loadHelp"></p><p id="modelStatus" role="status"></p>
               <label class="loadSwitch"><input type="checkbox" id="showLever" checked> Mostrar carga e braço no vídeo e na pose 3D</label>
               <button id="editKg">Informar carga e divisão por lado</button>
             </div>
@@ -669,29 +690,32 @@
               ><strong id="secondaryValue">—°</strong>
             </div>
             <div class="panel">
-              <span><i data-lucide="move-down"></i>Peso por lado</span
+              <span><i data-lucide="move-down"></i><b id="forceTitle">Força por lado</b></span
               ><strong id="weight">— N</strong>
             </div>
             <div class="panel">
               <label class="forceChoice"
                 ><select id="metric" aria-label="Grandeza calculada">
-                  <option value="torque">Torque externo</option>
+                  <option value="torque">Torque estimado</option>
                   <option value="perpendicular">Força perpendicular</option>
                   <option value="parallel">Força paralela</option></select
                 ><i data-lucide="chevron-down"></i></label
               ><strong id="result">— N·m</strong>
             </div>
+            <section id="components" hidden>
+              <h3>Contribuições <small>N·m</small></h3>
+              <div><span>Carga</span><b id="partLoad">—</b></div><div><span>Corpo</span><b id="partBody">—</b></div><div><span>Inércia</span><b id="partMotion">—</b></div>
+              <p id="forceInfo"></p>
+              <small>Sentido horário positivo no vídeo original. O gráfico mostra o módulo da soma.</small>
+            </section>
             <details class="panel">
               <summary>Braço de momento <b id="lever">—</b> · Como interpretar</summary>
               <p>A carga efetiva por lado é definida em Perfil e carga. A curva verde representa o ângulo principal. A laranja mostra o torque na articulação escolhida.</p>
               <p>
-                O peso é a massa × 9,81 m/s². O torque externo é o peso × distância horizontal entre
-                o ponto da carga e o centro da articulação selecionada. As componentes do peso são
-                relativas à linha entre esses dois pontos.
+                O braço é a distância perpendicular da articulação à linha da força aplicada. Os termos da carga, do corpo e da inércia são somados com sinal. A seta indica a força na carga ou a tração do cabo.
               </p>
               <p>
-                Mantenha a câmera nivelada. O método 3D usa a distância horizontal estimada em profundidade e largura. Em 2D, filme de perfil no plano da escala. A linha no vídeo é uma projeção. O valor é o módulo do momento da carga por lado. Considera apenas a gravidade sobre a carga externa, sem aceleração, peso dos
-                membros, polias ou apoios. Não mede força muscular nem reação articular.
+                Mantenha a câmera nivelada. O método 3D usa a distância horizontal estimada em profundidade e largura. Em 2D, filme de perfil no plano da escala. A linha no vídeo é uma projeção. Os cálculos avançados exigem escala 2D e câmera fixa. A aceleração usa os quadros vizinhos e é sensível a ruído. O modelo não estima forças de apoio, atrito variável ou cames. O resultado é uma estimativa parcial por lado, sem medida de força muscular ou reação articular.
               </p>
             </details>
           </div>
@@ -920,6 +944,13 @@
         antes de mudar a fonte, o exercício, os pontos personalizados, o lado ou a dimensão do
         cálculo. Em Ginástica, marcar e desmarcar as caixas preserva a análise.
       </p>
+    </dialog>
+    <dialog id="movementBrowser" aria-labelledby="movementTitle">
+      <header><div><small>KINETIQ · TREINO</small><h2 id="movementTitle">Escolher exercício</h2></div><button id="closeMovements" aria-label="Fechar exercícios">×</button></header>
+      <input id="movementQuery" type="search" autocomplete="off" aria-label="Pesquisar exercícios" placeholder="Busque por exercício, articulação ou polia">
+      <nav id="movementFilters" aria-label="Grupos de exercícios"></nav>
+      <div id="movementResults"></div>
+      <footer><span id="movementTotal"></span><button id="atlasFromMenu">Catálogo 3D ↗</button></footer>
     </dialog>
     <dialog id="atlas">
       <header>
