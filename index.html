@@ -9,8 +9,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Kinetiq • Análise de movimento</title>
     <link rel="icon" href="./logo.svg" />
-    <script type="module" crossorigin src="./assets/index-BMVSlkj0.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CRz1TF9E.css">
+    <script type="module" crossorigin src="./assets/index-sdMGYqlm.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-RyN6980y.css">
   </head>
   <body>
     <header>
@@ -505,7 +505,7 @@
               <summary>Como usar os dados</summary>
               <p>
                 Use a carga externa total, incluindo barra e anilhas. Para dois halteres de 10 kg,
-                informe 20 kg e escolha Dividida por igual. O Modo livre calcula o torque com a
+                informe 20 kg e escolha Dividida por igual. O painel de torque calcula o momento externo com a
                 parcela de um lado. A massa corporal serve para calcular o peso e a carga relativa,
                 sem somá-la à carga externa.
               </p>
@@ -586,15 +586,31 @@
                 ></label>
               </div>
               <p id="angleWarning" hidden>Selecione três pontos diferentes.</p>
-              <label
+            </div>
+            <div id="loadSettings">
+              <h3>Torque da carga externa</h3>
+              <label>Método
+                <select id="loadMethod">
+                  <option value="world">Pose 3D · estimativa</option>
+                  <option value="plane">Pose 2D · escala calibrada</option>
+                  <option value="track">Barra rastreada · escala 2D</option>
+                </select>
+              </label>
+              <label>Articulação de referência
+                <select id="loadPivot"><option value="">Principal</option></select>
+              </label>
+              <label id="pointLabel"
                 >Ponto da carga
                 <div>
                   <select id="loadPoint"></select
                   ><i data-lucide="chevron-down"></i></div
               ></label>
               <p id="loadPointWarning" hidden>
-                Para estimar o torque, use um ponto diferente do vértice.
+                Escolha um ponto de carga diferente da articulação.
               </p>
+              <p id="loadHelp"></p>
+              <label class="loadSwitch"><input type="checkbox" id="showLever" checked> Mostrar carga e braço no vídeo e na pose 3D</label>
+              <button id="editKg">Informar carga e divisão por lado</button>
             </div>
           </div>
           <section id="gym" class="panel">
@@ -612,7 +628,8 @@
             </div>
             <div id="globalAngles"></div>
             <details id="mag">
-              <summary>Revisar deduções · Artística masculina</summary>
+              <summary>Revisar deduções · Ginástica artística</summary>
+              <select id="discipline" aria-label="Modalidade"><option value="GAM">Masculina · GAM</option><option value="GAF">Feminina · GAF</option></select>
               <select id="elementMAG" aria-label="Elemento de ginástica"></select>
               <p id="ruleHint"></p>
               <a id="rulePage" target="_blank" rel="noopener"></a>
@@ -643,7 +660,7 @@
             </details>
           </section>
           <div id="live" class="metrics">
-            <div class="panel">
+            <div class="panel" id="freeAngle">
               <span><i data-lucide="drafting-compass"></i><b id="primaryLabel"></b></span
               ><strong id="liveAngle">—°</strong>
             </div>
@@ -665,16 +682,15 @@
               ><strong id="result">— N·m</strong>
             </div>
             <details class="panel">
-              <summary>Estimativas · Braço de momento <b id="lever">—</b></summary>
-              <p>A carga efetiva por lado é definida em Perfil e carga.</p>
+              <summary>Braço de momento <b id="lever">—</b> · Como interpretar</summary>
+              <p>A carga efetiva por lado é definida em Perfil e carga. A curva verde representa o ângulo principal. A laranja mostra o torque na articulação escolhida.</p>
               <p>
                 O peso é a massa × 9,81 m/s². O torque externo é o peso × distância horizontal entre
-                o ponto da carga e o vértice do ângulo principal. As componentes do peso são
+                o ponto da carga e o centro da articulação selecionada. As componentes do peso são
                 relativas à linha entre esses dois pontos.
               </p>
               <p>
-                Mantenha a câmera nivelada. O cálculo usa a pose 3D estimada, mesmo com ângulos em
-                2D. Considera apenas a gravidade sobre a carga externa, sem aceleração, peso dos
+                Mantenha a câmera nivelada. O método 3D usa a distância horizontal estimada em profundidade e largura. Em 2D, filme de perfil no plano da escala. A linha no vídeo é uma projeção. O valor é o módulo do momento da carga por lado. Considera apenas a gravidade sobre a carga externa, sem aceleração, peso dos
                 membros, polias ou apoios. Não mede força muscular nem reação articular.
               </p>
             </details>
@@ -701,8 +717,13 @@
               <i data-lucide="chart-no-axes-combined"></i
               ><span id="chartTitle">Ângulo articular</span><span id="joint"></span>
             </h2>
+            <div id="loadChart">
+              <label><input type="checkbox" checked id="plotTorque"> Torque · N·m</label>
+              <button id="peakMoment" disabled>Sem pico</button>
+              <p id="momentSummary"></p>
+            </div>
             <div class="plot">
-              <canvas id="chart" aria-label="Ângulos ao longo do tempo"></canvas>
+              <canvas id="chart" aria-label="Ângulos em graus e torque externo em N·m ao longo do tempo"></canvas>
             </div>
             <p id="chartHint" hidden>Toque no gráfico para ir ao quadro correspondente.</p>
           </section>
@@ -727,7 +748,7 @@
                 <th>Tempo</th>
                 <th>Joelho ↔ fim</th>
                 <th>Cotovelo ↔ fim</th>
-                <th>Tronco</th>
+                <th>Tronco</th><th>Pico de torque</th><th>Ângulo no pico</th>
                 <th>Percurso</th>
                 <th>Média</th>
                 <th>Pico</th>
@@ -952,9 +973,15 @@
             max="100"
             step="0.1"
           />
+          <div id="demoLoad">
+            <label>Simular kg por lado<input id="demoMass" type="number" min="0" max="5000" step="any" placeholder="Ex. 10" inputmode="decimal"></label>
+            <label>Carga no<select id="demoSite"><option value="wrist">Punho</option><option value="shoulder">Ombro</option><option value="hip">Quadril</option></select></label>
+            <output id="demoMoment"></output>
+            <small>Simulação com as proporções do modelo e peso livre. Não inclui o peso do corpo, apoios ou polias. A carga de teste não altera seu perfil.</small>
+          </div>
           <p id="targets"></p>
           <p id="assist"></p>
-          <button id="useDemo">Destacar músculos no meu modelo</button>
+          <button id="useAnalysis">Analisar meu exercício</button> <button id="useDemo">Destacar músculos no meu modelo</button>
           <small>As cores indicam os grupos do catálogo. Não medem ativação muscular.</small><p id="demoNote"></p>
           <ol id="steps"></ol>
         </section>
